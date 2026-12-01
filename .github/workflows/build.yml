@@ -51,6 +51,19 @@ jobs:
           if [ -f "$bin" ] && nm -gU "$bin" | grep -q ' T _OrtGetApiBase$'; then echo "OrtGetApiBase defined in $bin"; found=1; fi
         done
         test "$found" = 1
+    # App Store validation refuses an app with an embedded framework whose Info.plist lacks MinimumOSVersion.
+    # The ONNX Runtime binary target is a static library, linked and never embedded (Package.swift says why).
+    - name: Fail if the app embeds onnxruntime.framework or a framework without MinimumOSVersion
+      working-directory: example
+      run: |
+        app=build/ios/iphonesimulator/Runner.app
+        if [ -e "$app/Frameworks/onnxruntime.framework" ]; then echo "onnxruntime.framework is embedded in the app"; exit 1; fi
+        bad=0
+        for fw in "$app"/Frameworks/*.framework; do
+          [ -e "$fw" ] || continue
+          if ! /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$fw/Info.plist" >/dev/null 2>&1; then echo "no MinimumOSVersion: $fw"; bad=1; fi
+        done
+        test "$bad" = 0
 
   # The CocoaPods build of the same example (ios/onnxruntime.podspec -> onnxruntime-objc 1.15.1), the path an
   # app takes until it builds with Swift Package Manager.

@@ -1,3 +1,15 @@
+## 1.4.4
+
+* iOS (Swift Package Manager): the `onnxruntime` binary target is ONNX Runtime 1.15.1 as an XCFramework of static
+  libraries, released on this fork (`ort-c-1.15.1-static-library-1`) and built by
+  `ios/onnxruntime/tool/repack_ort_static_library.sh` from the `onnxruntime-c` 1.15.1 pod archive (same SHA-256 as
+  before; each library byte-identical to the vendor framework's binary). The pod archive's static `.framework`
+  bundles made Xcode embed an `onnxruntime.framework` into the app whose Info.plist has no `MinimumOSVersion`, so
+  App Store validation refused the app; a static library is linked and never embedded. Microsoft's archive URL
+  also answers 404 since 2026-11, so a clean machine could no longer resolve the package.
+* CI: the SwiftPM job fails when the built app embeds `onnxruntime.framework`, or any embedded framework whose
+  Info.plist lacks `MinimumOSVersion`.
+
 ## 1.4.3
 
 * iOS: Swift Package Manager support. `ios/onnxruntime/Package.swift` links the same ONNX Runtime the CocoaPods
