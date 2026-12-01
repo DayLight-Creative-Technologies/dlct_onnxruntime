@@ -1,10 +1,9 @@
 // The Dart bindings find the ONNX Runtime C API by name: lib/src/bindings/bindings.dart opens
 // DynamicLibrary.process() on iOS and looks up OrtGetApiBase with dlsym. No native code in the app calls
-// it, and ONNX Runtime arrives as a static framework, so without a reference the linker never loads the
-// object that defines OrtGetApiBase and the lookup fails ("Failed to lookup symbol 'OrtGetApiBase'"):
-// media moderation then cannot load its model and blocks every upload. This reference, marked used so
-// dead-code stripping keeps it, links that object into the app. (The CocoaPods build gets the same effect
-// from onnxruntime-objc's wrapper, which calls the C API.)
+// it, and ONNX Runtime arrives as a static library (Package.swift's binary target), so without a reference
+// the linker never loads the object that defines OrtGetApiBase and the lookup fails ("Failed to lookup
+// symbol 'OrtGetApiBase'"): media moderation then cannot load its model and blocks every upload. This
+// reference, marked used so dead-code stripping keeps it, links that object into the app.
 
 #include <onnxruntime/onnxruntime_c_api.h>
 

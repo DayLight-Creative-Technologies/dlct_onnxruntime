@@ -1,12 +1,11 @@
 // swift-tools-version: 5.9
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 //
-// DLCT fork: the iOS build of this FFI plugin under Swift Package Manager. It links the same ONNX Runtime
-// binary the CocoaPods build links (ios/onnxruntime.podspec -> onnxruntime-objc 1.15.1 -> onnxruntime-c
-// 1.15.1): Microsoft publishes no Swift package for ONNX Runtime, so the binary target is the onnxruntime-c
-// 1.15.1 pod's own static library, repacked by tool/repack_ort_static_library.sh (its header says why and
-// proves the bytes unchanged). Changing the version is a change to the C API the Dart bindings call
-// (lib/src/bindings/), never a drop-in.
+// DLCT fork: the iOS build of this FFI plugin, Swift Package Manager only (CocoaPods support was retired in
+// 1.4.4). It links ONNX Runtime 1.15.1, the onnxruntime-c 1.15.1 pod's own static library, repacked by
+// tool/repack_ort_static_library.sh into an XCFramework of static libraries released on this fork (its
+// header says why and proves the bytes unchanged; the source archive is attached to the same release).
+// Changing the version is a change to the C API the Dart bindings call (lib/src/bindings/), never a drop-in.
 
 import PackageDescription
 

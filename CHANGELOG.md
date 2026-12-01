@@ -1,3 +1,9 @@
+## 1.4.5
+
+* Docs only: `ios/onnxruntime/Package.swift` and `ort_api_base_anchor.c` no longer describe the retired CocoaPods
+  build or a static framework, and the repack script names where its source archive lives (attached to the
+  `ort-c-1.15.1-static-library-1` release). No code or binary change.
+
 ## 1.4.4
 
 * iOS (Swift Package Manager): the `onnxruntime` binary target is ONNX Runtime 1.15.1 as an XCFramework of static

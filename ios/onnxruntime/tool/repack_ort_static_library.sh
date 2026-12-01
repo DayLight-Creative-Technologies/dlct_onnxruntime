@@ -11,8 +11,12 @@
 # embedded, so no bundle reaches the app. The library bytes are the vendor's, unchanged (verified below).
 #
 # The source URL Microsoft published (onnxruntimepackages.z14.web.core.windows.net/pod-archive-onnxruntime-c-
-# 1.15.1.zip) answers 404 since 2026-11; pass a copy whose SHA-256 is SOURCE_SHA256 (the checksum Package.swift
-# pinned for it, so any copy that matches is the same bytes).
+# 1.15.1.zip) answers 404 since 2026-11. The source is attached to this fork's release ort-c-1.15.1-static-library-1
+# beside the output it produced:
+#   gh release download ort-c-1.15.1-static-library-1 --repo DayLight-Creative-Technologies/dlct_onnxruntime \
+#     --pattern pod-archive-onnxruntime-c-1.15.1.zip
+# Its SHA-256 is SOURCE_SHA256 (the checksum Package.swift pinned for Microsoft's URL through 1.4.3), and its
+# libraries are byte-identical to a CocoaPods cache copy of the same pod extracted 2026-06-06.
 #
 # Usage: repack_ort_static_library.sh <pod-archive-onnxruntime-c-1.15.1.zip> <output dir>
 # Prints the output zip and its SwiftPM checksum. Exit 1 on any mismatch.
