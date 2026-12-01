@@ -57,6 +57,28 @@ SQLITE=$(lib sqlite 'extern int sqlite3_open(const char *, void **); int f(void)
 ZLIB=$(lib zlib 'extern int deflateInit2_(void *, int, int, int, int, int, const char *, int); int f(void) { return deflateInit2_(0,0,0,0,0,0,0,0); }')
 NW=$(lib nw 'extern void *nw_path_monitor_create(void); void *f(void) { return nw_path_monitor_create(); }')
 URLSESSION=$(lib urlsession 'extern char OBJC_CLASS_$_NSURLSession; void *f(void) { return &OBJC_CLASS_$_NSURLSession; }')
+INFLATE=$(lib inflate 'extern int inflateInit_(void *, const char *, int); int f(void) { return inflateInit_(0, 0, 0); }')
+COMPRESS=$(lib compress 'extern int compress2(void *, void *, const void *, unsigned long, int); int f(void) { return compress2(0, 0, 0, 0, 0); }')
+CFHTTP=$(lib cfhttp 'extern void *CFHTTPMessageCreateRequest(void *, void *, void *, void *); void *f(void) { return CFHTTPMessageCreateRequest(0, 0, 0, 0); }')
+CFSOCKET=$(lib cfsocket 'extern void *CFSocketCreate(void *, int, int, int, unsigned long, void *, void *); void *f(void) { return CFSocketCreate(0, 0, 0, 0, 0, 0, 0); }')
+SOCKET=$(lib socket 'extern int socket(int, int, int); int f(void) { return socket(2, 1, 0); }')
+RESOLVE=$(lib resolve 'extern int getaddrinfo(const char *, const char *, const void *, void **); int f(void) { return getaddrinfo("x", 0, 0, 0); }')
+NSURLCONN=$(lib nsurlconnection 'extern char OBJC_CLASS_$_NSURLConnection; void *f(void) { return &OBJC_CLASS_$_NSURLConnection; }')
+# A universal Simulator slice whose x86_64 half alone imports the network: every architecture is judged, not the first.
+mkdir -p "$TMP/fat"
+printf '%s\n' 'int ort_like_kernel(int x) { return x * 2; }' > "$TMP/fat/clean.c"
+printf '%s\n' 'extern void *nw_path_monitor_create(void); void *f(void) { return nw_path_monitor_create(); }' > "$TMP/fat/nw.c"
+xcrun --sdk iphonesimulator clang -c -arch arm64 -mios-simulator-version-min=15.1 "$TMP/fat/clean.c" -o "$TMP/fat/arm64.o" || exit 2
+xcrun --sdk iphonesimulator clang -c -arch x86_64 -mios-simulator-version-min=15.1 "$TMP/fat/nw.c" -o "$TMP/fat/x86_64.o" || exit 2
+xcrun ar rcs "$TMP/fat/arm64.a" "$TMP/fat/arm64.o" && xcrun ar rcs "$TMP/fat/x86_64.a" "$TMP/fat/x86_64.o" || exit 2
+xcrun lipo -create "$TMP/fat/arm64.a" "$TMP/fat/x86_64.a" -output "$TMP/fat/libonnxruntime.a" || exit 2
+# The mirror: the import in the arm64 half alone. Whatever order lipo lists the architectures in, one of the two
+# fixtures holds its import in the LAST one, so judging only the first architecture cannot pass both.
+xcrun --sdk iphonesimulator clang -c -arch arm64 -mios-simulator-version-min=15.1 "$TMP/fat/nw.c" -o "$TMP/fat/arm64_nw.o" || exit 2
+xcrun --sdk iphonesimulator clang -c -arch x86_64 -mios-simulator-version-min=15.1 "$TMP/fat/clean.c" -o "$TMP/fat/x86_64_clean.o" || exit 2
+xcrun ar rcs "$TMP/fat/arm64_nw.a" "$TMP/fat/arm64_nw.o" && xcrun ar rcs "$TMP/fat/x86_64_clean.a" "$TMP/fat/x86_64_clean.o" || exit 2
+mkdir -p "$TMP/fat2"
+xcrun lipo -create "$TMP/fat/arm64_nw.a" "$TMP/fat/x86_64_clean.a" -output "$TMP/fat2/libonnxruntime.a" || exit 2
 HOST=$(lib host 'const char *collector = "https://mobile.events.data.microsoft.com/x"; const char *f(void) { return collector; }')
 COLLECTOR=$(lib collector 'const char *path = "/OneCollector/1.0"; const char *f(void) { return path; }')
 ONEDS=$(lib oneds 'const char *t = "N9Microsoft12Applications6Events11ILogManagerE"; const char *f(void) { return t; }')
@@ -68,6 +90,15 @@ expect "an SQLite import is refused" 1 "_sqlite3_open" "$SQLITE"
 expect "a zlib import is refused" 1 "_deflateInit2_" "$ZLIB"
 expect "a Network.framework import is refused" 1 "_nw_path_monitor_create" "$NW"
 expect "an NSURLSession import is refused" 1 'NSURLSession' "$URLSESSION"
+expect "an inflate import is refused" 1 "_inflateInit_" "$INFLATE"
+expect "a compress import is refused" 1 "_compress2" "$COMPRESS"
+expect "a CFNetwork HTTP import is refused" 1 "_CFHTTPMessageCreateRequest" "$CFHTTP"
+expect "a CFSocket import is refused" 1 "_CFSocketCreate" "$CFSOCKET"
+expect "a BSD socket import is refused" 1 "_socket" "$SOCKET"
+expect "a name-resolution import is refused" 1 "_getaddrinfo" "$RESOLVE"
+expect "an NSURLConnection import is refused" 1 "NSURLConnection" "$NSURLCONN"
+expect "a universal slice importing only in its x86_64 half is refused" 1 "[x86_64]: imports" "$TMP/fat/libonnxruntime.a"
+expect "a universal slice importing only in its arm64 half is refused" 1 "[arm64]: imports" "$TMP/fat2/libonnxruntime.a"
 expect "the collector host is refused" 1 'marker "events.data.microsoft.com"' "$HOST"
 expect "the OneCollector path is refused" 1 'marker "OneCollector"' "$COLLECTOR"
 expect "the 1DS namespace is refused" 1 'marker "Microsoft12Applications6Events"' "$ONEDS"
@@ -83,9 +114,21 @@ expect "a Mach-O that is not a static archive (a dylib) is could-not-verify" 2 "
 mkdir -p "$TMP/empty"
 expect "a directory with no library is could-not-verify" 2 "no library found" "$TMP/empty"
 
+# --app: every Mach-O under a built app, markers only.
+mkdir -p "$TMP/app/Clean.app/Frameworks/X.framework" "$TMP/app/Bad.app/Frameworks/X.framework" "$TMP/app/Empty.app"
+cp "$TMP/clean/dev/x.o" "$TMP/app/Clean.app/Runner"
+printf 'events.data.microsoft.com in a resource, not code' > "$TMP/app/Clean.app/notes.txt"
+cp "$TMP/clean/dev/x.o" "$TMP/app/Bad.app/Runner"
+cp "$TMP/collector/dev/x.o" "$TMP/app/Bad.app/Frameworks/X.framework/X"
+printf 'not code' > "$TMP/app/Empty.app/readme.txt"
+expect "--app passes an app whose binaries are clean (a marker in a resource is not code)" 0 "no telemetry marker" --app "$TMP/app/Clean.app"
+expect "--app refuses a marker in a nested framework binary" 1 'X.framework/X: telemetry marker "OneCollector"' --app "$TMP/app/Bad.app"
+expect "--app with no Mach-O under the directory is could-not-verify" 2 "no Mach-O file" --app "$TMP/app/Empty.app"
+expect "--app with no directory is could-not-verify" 2 "needs an existing directory" --app "$TMP/absent"
+
 if [ -n "${ORT_REFUSED_LIBRARY:-}" ]; then
   expect "the real telemetry-carrying ORT artifact is refused" 1 "telemetry marker" "$ORT_REFUSED_LIBRARY"
 fi
 
 if [ "$fails" -gt 0 ]; then echo "FAIL — $fails of $cases check_ort_library case(s)"; exit 1; fi
-echo "PASS — $cases check_ort_library cases: each telemetry marker and each forbidden import family is refused alone, a self-defined symbol is not an import, one bad library fails the run, and every unreadable input is could-not-verify$([ -n "${ORT_REFUSED_LIBRARY:-}" ] && echo ', and the real telemetry-carrying artifact is refused')"
+echo "PASS — $cases check_ort_library cases: each telemetry marker and each forbidden import family (SQLite, zlib deflate/inflate/compress, Network.framework, CFNetwork HTTP, CFSocket, BSD sockets, name resolution, NSURLSession, NSURLConnection) is refused alone, every architecture of a universal slice is judged, a self-defined symbol is not an import, one bad library fails the run, --app judges every Mach-O of a built app by the same markers, and every unreadable input is could-not-verify$([ -n "${ORT_REFUSED_LIBRARY:-}" ] && echo ', and the real telemetry-carrying artifact is refused')"

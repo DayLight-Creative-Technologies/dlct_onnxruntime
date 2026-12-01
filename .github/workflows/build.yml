@@ -70,10 +70,7 @@ jobs:
         libs=$(find build/ios/SourcePackages/artifacts -type d -name onnxruntime.xcframework 2>/dev/null)
         test -n "$libs" || { echo "the resolved onnxruntime.xcframework was not found"; exit 1; }
         echo "$libs" | while IFS= read -r xcf; do bash ../ios/onnxruntime/tool/check_ort_library.sh "$xcf" || exit 1; done
-        app=build/ios/iphonesimulator/Runner.app
-        if grep -rlaF -e events.data.microsoft.com -e OneCollector -e Microsoft12Applications6Events -e telemetry_1ds "$app"; then
-          echo "a binary of the built app carries a telemetry collector marker"; exit 1
-        fi
+        bash ../ios/onnxruntime/tool/check_ort_library.sh --app build/ios/iphonesimulator/Runner.app
     # App Store validation refuses an app with an embedded framework whose Info.plist lacks MinimumOSVersion.
     # The ONNX Runtime binary target is a static library, linked and never embedded (Package.swift says why).
     - name: Fail if the app embeds onnxruntime.framework or a framework without MinimumOSVersion

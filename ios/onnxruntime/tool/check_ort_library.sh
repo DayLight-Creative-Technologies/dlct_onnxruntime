@@ -13,11 +13,18 @@
 #   * a telemetry marker in its bytes: TELEMETRY_MARKERS (the collector host, the OneCollector path, the 1DS
 #     namespace as C++ mangles it, the telemetry source file);
 #   * an undefined (imported) symbol of a family ORT has no business calling: FORBIDDEN_IMPORTS (SQLite, zlib
-#     compression, Network.framework, CFNetwork/NSURLSession networking).
+#     compression, Network.framework, CFNetwork/CFSocket, NSURLSession/NSURLConnection/NSURLRequest, BSD sockets and
+#     name resolution). Imported means undefined in a member AND defined by no member, so a library that bundles and
+#     defines its own copy of a symbol is not refused for calling it.
+#
+# --app <dir> judges a built app instead: every Mach-O file under <dir> (told by its magic number) must hold none of
+# TELEMETRY_MARKERS (imports are not judged there: an app legitimately uses SQLite and the network). One marker list
+# judges both, and SocialScoreKeeper's release-archive probe pins its own copy equal to this one.
 #
 # Usage: check_ort_library.sh <static library or .xcframework> [...]
-# Exit 0 every slice is clean · 1 a finding (each named) · 2 could not verify (no input, unreadable, not a Mach-O
-# static library, no slice found, nm or lipo missing).
+#        check_ort_library.sh --app <directory>
+# Exit 0 every slice (or Mach-O file) is clean · 1 a finding (each named) · 2 could not verify (no input, unreadable,
+# not a Mach-O static library, no slice or no Mach-O file found, nm or lipo missing).
 set -u
 
 TELEMETRY_MARKERS=(
@@ -26,7 +33,32 @@ TELEMETRY_MARKERS=(
   "Microsoft12Applications6Events"
   "telemetry_1ds"
 )
-FORBIDDEN_IMPORTS='^_(sqlite3_|deflate|inflate|compress|nw_|CFHTTP|CFNetwork|CFReadStreamCreateForHTTPRequest)|^_OBJC_CLASS_\$_NSURLSession'
+FORBIDDEN_IMPORTS='^_(sqlite3_|deflate|inflate|compress|nw_|CFHTTP|CFNetwork|CFReadStreamCreateForHTTPRequest|CFStreamCreatePairWithSocket|CFSocket)|^_(socket|connect|getaddrinfo|gethostbyname)$|^_OBJC_CLASS_\$_NSURL(Session|Connection|Request)'
+
+if [ "${1:-}" = "--app" ]; then
+  app="${2:-}"
+  [ -d "$app" ] || { echo "COULD NOT VERIFY — --app needs an existing directory, got '$app'"; exit 2; }
+  binaries=0
+  findings=0
+  while IFS= read -r -d '' f; do
+    magic=$(head -c 4 "$f" 2>/dev/null | xxd -p) || { echo "COULD NOT VERIFY — cannot read $f"; exit 2; }
+    case "$magic" in cffaedfe|cefaedfe|feedfacf|feedface|cafebabe|cafebabf) ;; *) continue ;; esac
+    [ -r "$f" ] || { echo "COULD NOT VERIFY — cannot read $f"; exit 2; }
+    binaries=$((binaries + 1))
+    for marker in "${TELEMETRY_MARKERS[@]}"; do
+      if LC_ALL=C grep -a -q -F "$marker" "$f"; then
+        echo "FINDING — $f: telemetry marker \"$marker\""
+        findings=$((findings + 1))
+      fi
+    done
+  done < <(find "$app" -type f -print0)
+  [ "$binaries" -ge 1 ] || { echo "COULD NOT VERIFY — no Mach-O file under $app"; exit 2; }
+  if [ "$findings" -gt 0 ]; then
+    echo "FAIL — $findings telemetry marker(s) in the app's binaries (Ship's Log #3302)"; exit 1
+  fi
+  echo "PASS — $binaries Mach-O file(s) under $app: no telemetry marker"
+  exit 0
+fi
 
 [ "$#" -ge 1 ] || { echo "COULD NOT VERIFY — usage: $0 <static library or .xcframework> [...]"; exit 2; }
 command -v nm >/dev/null && command -v lipo >/dev/null || { echo "COULD NOT VERIFY — nm and lipo are required"; exit 2; }
@@ -73,4 +105,4 @@ if [ "$findings" -gt 0 ]; then
   echo "FAIL — $findings telemetry or network finding(s) in ${#libs[@]} ONNX Runtime librar(y/ies): it is not packed, released or built (Ship's Log #3302)"
   exit 1
 fi
-echo "PASS — ${#libs[@]} ONNX Runtime librar(y/ies), $slices slice(s): no telemetry marker, no SQLite, zlib or network import"
+echo "PASS — ${#libs[@]} ONNX Runtime librar(y/ies), $slices slice(s): no telemetry marker, no SQLite, zlib, socket or network import"
