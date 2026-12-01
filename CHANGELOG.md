@@ -5,9 +5,9 @@
   by NuGet.org, verified with `dotnet nuget verify --all`; SHA-512 equal to NuGet.org's catalog), repacked by
   `ios/onnxruntime/tool/repack_ort_static_library.sh` as an XCFramework of static libraries and released on this fork
   (`ort-1.28.0-static-library-1`, the source package attached). Each library is byte-identical to the vendor's.
-* Why not newer: official ORT iOS builds from 1.29.0 on compile in Microsoft's telemetry client (1.29.0 and 1.30.0:
-  the OneCollector endpoint `mobile.events.data.microsoft.com` and Network.framework path monitoring; 1.31.1 and
-  1.32.0: the full 1DS Events SDK with an SQLite store). This library runs the on-device moderation of a children's
+* Why not newer: official ORT iOS builds from 1.29.0 on compile in Microsoft's 1DS Events SDK telemetry client
+  (the OneCollector endpoint `mobile.events.data.microsoft.com`, Network.framework path monitoring and an SQLite
+  offline store; 1.29.0 and 1.30.0 compile SQLite in, 1.31.1 and 1.32.0 import it and zlib from the system). This library runs the on-device moderation of a children's
   app, so none of it ships. New `ios/onnxruntime/tool/check_ort_library.sh` refuses a library that carries a
   telemetry marker or imports SQLite, zlib, Network.framework or NSURLSession; the repack runs it before packing, CI
   runs it on the library the example app resolves and proves on every run that it refuses the 1.32.0 artifact

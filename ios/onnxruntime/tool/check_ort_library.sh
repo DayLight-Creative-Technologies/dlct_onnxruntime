@@ -3,10 +3,12 @@
 # Ship's Log #3302).
 #
 # Why: this library runs one thing in SocialScoreKeeper, the on-device moderation of children's-app photo uploads.
-# Official ORT iOS builds quietly gained Microsoft's telemetry client: 1.29.0 and 1.30.0 carry the OneCollector
-# endpoint and Network.framework path monitoring, and 1.31.1 and 1.32.0 the full 1DS Events SDK
-# (onnxruntime/core/platform/telemetry_1ds.cc) with an SQLite offline store and zlib. None of it is needed to
-# classify an image, and no off switch is verifiable without the upstream source. A library that holds any of it is
+# Official ORT iOS builds quietly gained Microsoft's telemetry client: from 1.29.0 they carry the 1DS Events SDK
+# (the OneCollector endpoint mobile.events.data.microsoft.com, Network.framework path monitoring and an SQLite
+# offline store). 1.29.0 and 1.30.0 compile SQLite in (no sqlite3_ import, so only the markers and the nw_/NSURLSession
+# imports catch them); 1.31.1 and 1.32.0 also name onnxruntime/core/platform/telemetry_1ds.cc and import SQLite and
+# zlib from the system. None of it is needed to classify an image, and no off switch is verifiable without the
+# upstream source. A library that holds any of it is
 # not packed, released or built.
 #
 # Refused, per architecture slice of each library given:
