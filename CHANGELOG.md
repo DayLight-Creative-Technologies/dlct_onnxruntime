@@ -9,6 +9,10 @@
   also answers 404 since 2026-11, so a clean machine could no longer resolve the package.
 * CI: the SwiftPM job fails when the built app embeds `onnxruntime.framework`, or any embedded framework whose
   Info.plist lacks `MinimumOSVersion`.
+* iOS: CocoaPods support is retired (`ios/onnxruntime.podspec`, the example's `Podfile.lock` and the CocoaPods CI
+  job removed). Its `onnxruntime-objc` 1.15.1 -> `onnxruntime-c` 1.15.1 pod downloads the same archive, whose URL
+  answers 404, so that path could no longer build anywhere; this fork's one consumer builds with Swift Package
+  Manager. macOS is unchanged.
 
 ## 1.4.3
 
