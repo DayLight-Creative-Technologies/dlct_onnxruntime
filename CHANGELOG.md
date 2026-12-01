@@ -1,3 +1,24 @@
+## 1.5.0
+
+* iOS: ONNX Runtime **1.28.0** (was 1.15.1). The `onnxruntime` binary target is the official NuGet package
+  Microsoft.ML.OnnxRuntime 1.28.0's iOS device and Simulator libraries (author-signed by Microsoft, repository-signed
+  by NuGet.org, verified with `dotnet nuget verify --all`; SHA-512 equal to NuGet.org's catalog), repacked by
+  `ios/onnxruntime/tool/repack_ort_static_library.sh` as an XCFramework of static libraries and released on this fork
+  (`ort-1.28.0-static-library-1`, the source package attached). Each library is byte-identical to the vendor's.
+* Why not newer: official ORT iOS builds from 1.29.0 on compile in Microsoft's telemetry client (1.29.0 and 1.30.0:
+  the OneCollector endpoint `mobile.events.data.microsoft.com` and Network.framework path monitoring; 1.31.1 and
+  1.32.0: the full 1DS Events SDK with an SQLite store). This library runs the on-device moderation of a children's
+  app, so none of it ships. New `ios/onnxruntime/tool/check_ort_library.sh` refuses a library that carries a
+  telemetry marker or imports SQLite, zlib, Network.framework or NSURLSession; the repack runs it before packing, CI
+  runs it on the library the example app resolves and proves on every run that it refuses the 1.32.0 artifact
+  (release `ort-1.32.0-static-library-1`, kept as evidence, NOT ADOPTED, pre-release). Its own test is
+  `tool/test_check_ort_library.sh`.
+* The repack script takes either pinned source (the 1.15.1 pod archive or the 1.28.0 NuGet package), each by its
+  SHA-256, and checks the vendor's version stamp and that only the two iOS slices are packed.
+* iOS: the package's minimum is iOS 15.1, the runtime's own (was 13.0); the example app's deployment target follows.
+* The Dart bindings are unchanged: they ask `GetApi` for C API version 14, which 1.28.0 (`ORT_API_VERSION` 28) still
+  serves (`ort_api_base_anchor.c` asserts it at compile time). Android is unchanged (ORT 1.20.0).
+
 ## 1.4.5
 
 * Docs only: `ios/onnxruntime/Package.swift` and `ort_api_base_anchor.c` no longer describe the retired CocoaPods

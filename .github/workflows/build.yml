@@ -32,6 +32,17 @@ jobs:
         channel: stable
     - run: flutter --version
     - run: flutter config --enable-swift-package-manager
+    # The telemetry guard (ios/onnxruntime/tool/check_ort_library.sh: no telemetry or network client in the ORT library
+    # this package links; SocialScoreKeeper Ship's Log #3302) refuses each signal alone, and refuses the real
+    # telemetry-carrying 1.32.0 artifact (release ort-1.32.0-static-library-1, NOT ADOPTED, kept as this negative
+    # control) on every run.
+    - name: Telemetry guard refuses each signal and the real 1.32.0 artifact
+      run: |
+        mkdir -p "$RUNNER_TEMP/ort132"
+        curl -sSfL -o "$RUNNER_TEMP/ort132/a.zip" \
+          https://github.com/DayLight-Creative-Technologies/dlct_onnxruntime/releases/download/ort-1.32.0-static-library-1/onnxruntime-1.32.0-static-library.xcframework.zip
+        unzip -q "$RUNNER_TEMP/ort132/a.zip" -d "$RUNNER_TEMP/ort132"
+        ORT_REFUSED_LIBRARY="$RUNNER_TEMP/ort132/onnxruntime.xcframework" bash ios/onnxruntime/tool/test_check_ort_library.sh
     - name: Build the example app with Swift Package Manager (iOS Simulator)
       working-directory: example
       run: |
@@ -51,6 +62,18 @@ jobs:
           if [ -f "$bin" ] && nm -gU "$bin" | grep -q ' T _OrtGetApiBase$'; then echo "OrtGetApiBase defined in $bin"; found=1; fi
         done
         test "$found" = 1
+    # The ONNX Runtime library SwiftPM resolved for the build (Package.swift's binary target) carries no telemetry or
+    # network client, and no binary of the built app carries a collector marker (Ship's Log #3302).
+    - name: Fail if the linked ONNX Runtime library or the app carries telemetry
+      working-directory: example
+      run: |
+        libs=$(find build/ios/SourcePackages/artifacts -type d -name onnxruntime.xcframework 2>/dev/null)
+        test -n "$libs" || { echo "the resolved onnxruntime.xcframework was not found"; exit 1; }
+        echo "$libs" | while IFS= read -r xcf; do bash ../ios/onnxruntime/tool/check_ort_library.sh "$xcf" || exit 1; done
+        app=build/ios/iphonesimulator/Runner.app
+        if grep -rlaF -e events.data.microsoft.com -e OneCollector -e Microsoft12Applications6Events -e telemetry_1ds "$app"; then
+          echo "a binary of the built app carries a telemetry collector marker"; exit 1
+        fi
     # App Store validation refuses an app with an embedded framework whose Info.plist lacks MinimumOSVersion.
     # The ONNX Runtime binary target is a static library, linked and never embedded (Package.swift says why).
     - name: Fail if the app embeds onnxruntime.framework or a framework without MinimumOSVersion
